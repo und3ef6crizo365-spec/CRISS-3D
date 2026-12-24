@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRISS // CORE — HYBRID ENGINE</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Share+Tech+Mono&display=swap');
+
+:root {
+            --cyan: #00f6ff;
+            --blue: #1677ff;
+            --pink: #ff2bd6;
+            --purple: #8d45ff;
+            --green: #00ff9d;
+            --yellow: #ffe66d;
+            --red: #ff3b5c;
+            --bg: #02040a;
+            --panel: rgba(5,10,20,.78);
+            --line: rgba(0,246,255,.18);
+            --text: #d9fbff;
+            --muted: #6d8992;
+        }
+        * {
+            box-sizing: border-box
+        }
+        html,body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Share Tech Mono",monospace
+        }
+        button,input {
+            font: inherit
+        }
+        button {
+            color: var(--text)
+        }
+        #app {
+            position: fixed;
+            inset: 0;
+            background:
+            radial-gradient(circle at 50% 45%,rgba(0,246,255,.08),transparent 32%),
+            radial-gradient(circle at 80% 20%,rgba(255,43,214,.06),transparent 28%),
+            #02040a
+        }
+        canvas {
+            display: block
+        }
+        #space,#stars {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none
+        }
+        #stars {
+            opacity: .75
+        }
+        .scanlines,.vignette {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10
+        }
+        .scanlines {
+            background: repeating-linear-gradient(to bottom,rgba(255,255,255,.025) 0,rgba(255,255,255,.025) 1px,transparent 1px,transparent 4px);
+            mix-blend-mode: screen
+        }
+        .vignette {
+            background: radial-gradient(circle,transparent 45%,rgba(0,0,0,.55) 100%)
+        }
+
+        .hud {
+            position: absolute;
+            inset: 18px;
+            z-index: 20;
+            display: grid;
+            grid-template-columns: 210px minmax(360px,1fr) 285px;
+            grid-template-rows: 58px minmax(0,1fr) 178px;
+            gap: 10px
+        }
+        .panel {
+            background: linear-gradient(135deg,rgba(7,15,27,.88),rgba(2,7,14,.76));
+            border: 1px solid var(--line);
+            box-shadow: 0 0 24px rgba(0,246,255,.05),inset 0 0 22px rgba(0,246,255,.025);
+            position: relative;
+            overflow: hidden
+        }
+        .panel:before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-top: 1px solid rgba(255,255,255,.035);
+            pointer-events: none
+        }
+        .topbar {
+            grid-column: 1/4;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px
+        }
+        .brand {
+            font-family: Orbitron;
+            font-weight: 800;
+            letter-spacing: 3px;
+            color: #fff;
+            text-shadow: 0 0 12px var(--cyan)
+        }
+        .brand b {
+            color: var(--cyan)
+        }
+        .status {
+            display: flex;
+            gap: 18px;
+            align-items: center;
+            color: var(--muted);
+            font-size: 12px
+        }
+        .status span {
+            color: var(--green)
+        }
+        .clock {
+            color: var(--cyan)!important
+        }
+        .nav {
+            grid-column: 1;
+            grid-row: 2;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px
+        }
+        .nav h3,.panel-title {
+            font-family: Orbitron;
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: var(--muted);
+            margin: 0 0 8px
+        }
+        .nav button,.action,.ctrl {
+            border: 1px solid var(--line);
+            background: rgba(0,246,255,.025);
+            padding: 10px;
+            text-align: left;
+            cursor: pointer;
+            transition: .18s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 11px
+        }
+        .nav button:hover,.nav button.active,.action:hover,.ctrl:hover {
+            border-color: var(--cyan);
+            color: #fff;
+            background: rgba(0,246,255,.08);
+            box-shadow: 0 0 12px rgba(0,246,255,.12)
+        }
+        .nav button span {
+            float: right;
+            color: var(--muted)
+        }
+        .center {
+            grid-column: 2;
+            grid-row: 2;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0
+        }
+        #coreCanvas {
+            width: 100%;
+            height: 100%;
+            cursor: grab
+        }
+        #coreCanvas.dragging {
+            cursor: grabbing
+        }
+        .core-label {
+            position: absolute;
+            top: 14px;
+            left: 16px;
+            font-family: Orbitron;
+            letter-spacing: 3px;
+            font-size: 12px;
+            color: var(--cyan)
+        }
+        .core-readout {
+            position: absolute;
+            bottom: 13px;
+            left: 16px;
+            font-size: 11px;
+            color: var(--muted);
+            line-height: 1.7
+        }
+        .core-readout b {
+            color: var(--green)
+        }
+        .radar-panel {
+            grid-column: 3;
+            grid-row: 2;
+            padding: 12px;
+            display: flex;
+            flex-direction: column
+        }
+        #radar {
+            width: 100%;
+            height: 235px;
+            margin: auto 0;
+            display: block
+        }
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 7px
+        }
+        .action {
+            text-align: center
+        }
+        .audio {
+            margin-top: 10px;
+            border-top: 1px solid var(--line);
+            padding-top: 10px
+        }
+        .wave {
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            margin-bottom: 7px
+        }
+        .wave i {
+            width: 3px;
+            height: 8px;
+            background: var(--cyan);
+            box-shadow: 0 0 7px var(--cyan);
+            animation: wave .8s ease-in-out infinite alternate
+        }
+        .wave i:nth-child(2n) {
+            animation-delay: .12s
+        }
+
+        .wave i:nth-child(3n) {
+            animation-delay: .24s
+        }
+
+        .wave i:nth-child(4n) {
+            animation-delay: .36s
+        }
+        @keyframes wave {
+            to {
+                height: 27px;
+                opacity: .45
+            }}
+        .audio.off .wave i {
+            animation-play-state: paused;
+            height: 4px;
+            opacity: .25
+        }
+        .bottom {
+            grid-column: 1/4;
+            grid-row: 3;
+            display: grid;
+            grid-template-columns: 1.5fr .75fr .9fr;
+            gap: 10px;
+            background: transparent;
+            border: 0;
+            box-shadow: none
+        }
+        .terminal,.stats,.network {
+            padding: 11px
+        }
+        .terminal {
+            min-width: 0
+        }
+        .log {
+            font-size: 11px;
+            line-height: 1.48;
+            white-space: pre-wrap;
+            color: #9db9bf;
+            max-height: 128px;
+            overflow: auto
+        }
+        .log .ok {
+            color: var(--green)
+        }
+
+        .log .warn {
+            color: var(--yellow)
+        }
+
+        .log .err {
+            color: var(--red)
+        }
+
+        .log .sys {
+            color: var(--cyan)
+        }
+        .statrow {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px dashed rgba(0,246,255,.1);
+            padding: 7px 0;
+            font-size: 11px
+        }
+        .statrow b {
+            color: var(--cyan)
+        }
+        .bar {
+            height: 4px;
+            background: #08121a;
+            margin-top: 4px;
+            overflow: hidden
+        }
+
+        .bar i {
+            display: block;
+            height: 100%;
+            background: linear-gradient(90deg,var(--blue),var(--cyan));
+            width: 50%
+        }
+        .netline {
+            font-size: 11px;
+            margin: 8px 0;
+            color: var(--muted)
+        }
+
+        .netline b {
+            color: var(--green)
+        }
+        .modal {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(0,0,0,.72);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(6px)
+        }
+        .modal.show {
+            display: flex
+        }
+        .modal-box {
+            width: min(560px,90vw);
+            padding: 20px;
+            border: 1px solid var(--cyan);
+            background: #030913;
+            box-shadow: 0 0 45px rgba(0,246,255,.16)
+        }
+        .modal-box h2 {
+            font-family: Orbitron;
+            font-size: 15px;
+            letter-spacing: 3px;
+            margin: 0 0 16px;
+            color: var(--cyan)
+        }
+        .modal-box input {
+            width: 100%;
+            background: #02060d;
+            color: #fff;
+            border: 1px solid var(--line);
+            padding: 12px;
+            outline: none
+        }
+        .modal-box input:focus {
+            border-color: var(--cyan);
+            box-shadow: 0 0 15px rgba(0,246,255,.1)
+        }
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px
+        }
+
+        .modal-actions button {
+            flex: 1
+        }
+        .help {
+            position: fixed;
+            right: 28px;
+            bottom: 205px;
+            z-index: 30;
+            font-size: 10px;
+            color: var(--muted);
+            text-align: right;
+            line-height: 1.65;
+            pointer-events: none
+        }
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 25px;
+            transform: translateX(-50%) translateY(20px);
+            opacity: 0;
+            z-index: 60;
+            border: 1px solid var(--cyan);
+            background: rgba(2,8,15,.94);
+            padding: 10px 16px;
+            color: var(--cyan);
+            font-size: 11px;
+            transition: .25s;
+            box-shadow: 0 0 20px rgba(0,246,255,.12)
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0)
+        }
+        .hidden {
+            display: none!important
+        }
+        @media(max-width:1000px) {
+            .hud {
+                grid-template-columns: 170px minmax(260px,1fr);
+                grid-template-rows: 52px minmax(0,1fr) 170px
+            }
+            .topbar {
+                grid-column: 1/3
+            }
+
+            .nav {
+                grid-column: 1
+            }
+
+            .center {
+                grid-column: 2
+            }
+
+            .radar-panel {
+                display: none
+            }
+
+            .bottom {
+                grid-column: 1/3
+            }
+        }
+        @media(max-width:700px) {
+            .hud {
+                inset: 8px;
+                grid-template-columns: 1fr;
+                grid-template-rows: 50px 42px minmax(320px,1fr) 155px
+            }
+            .topbar {
+                grid-column: 1
+            }
+
+            .nav {
+                grid-row: 2;
+                grid-column: 1;
+                flex-direction: row;
+                overflow-x: auto;
+                padding: 5px
+            }
+
+            .nav h3 {
+                display: none
+            }
+
+            .nav button {
+                white-space: nowrap;
+                padding: 7px 9px
+            }
+
+            .nav button span {
+                display: none
+            }
+            .center {
+                grid-column: 1;
+                grid-row: 3
+            }
+
+            .bottom {
+                grid-column: 1;
+                grid-row: 4;
+                grid-template-columns: 1fr
+            }
+
+            .stats,.network {
+                display: none
+            }
+
+            .terminal {
+                height: 100%
+            }
+            .help {
+                display: none
+            }
+
+            .status .hide-mobile {
+                display: none
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <canvas id="space"></canvas>
+        <canvas id="stars"></canvas>
+
+        <div class="hud">
+            <header class="panel topbar">
+                <div class="brand">
+                    CRISS <b>//</b> CORE <span style="color:#6d8992">— HYBRID ENGINE</span>
+                </div>
+                <div class="status">
+                    <span>● ONLINE</span><span class="hide-mobile">SYS: HYBRID</span><span id="clock" class="clock">--:--:--</span>
+                </div>
+            </header>
+
+            <aside class="panel nav">
+                <h3>MODULES</h3>
+                <button data-target="active" class="active">MAIN <span>[1]</span></button>
+                <button data-target="active">NETWORK <span>[2]</span></button>
+                <button data-target="active">ACTIONS <span>[3]</span></button>
+                <button data-target="active">LOGS <span>[4]</span></button>
+                <button data-target="active">SETTINGS <span>[5]</span></button>
+                <button data-target="active">SPECS <span>[6]</span></button>
+                <button data-target="active">HELP <span>[H]</span></button>
+                <button data-target="active">STANDBY <span>[X]</span></button>
+            </aside>
+
+            <main class="panel center" id="main">
+                <div class="core-label">
+                    CORE / 3D NEURAL REACTOR
+                </div>
+                <canvas id="coreCanvas"></canvas>
+                <div class="core-readout">
+                    CORE STATE: <b id="engineState">STABLE</b><br>
+                    ROTATION: <span id="rotReadout">AUTO</span><br>
+                    ZOOM: <span id="zoomReadout">1.00x</span><br>
+                    INPUT: MOUSE / TOUCH / KEYBOARD
+                </div>
+            </main>
+
+            <aside class="panel radar-panel" id="network">
+                <div class="panel-title">
+                    NETWORK // RADAR
+                </div>
+                <canvas id="radar"></canvas>
+                <div class="actions" id="actions">
+                    <button class="action" data-action="start">START ENGINE</button>
+                    <button class="action" data-action="boost">BOOST</button>
+                    <button class="action" data-action="rescan">RESCAN</button>
+                    <button class="action" data-action="trace">TRACE</button>
+                    <button class="action" data-action="specs">SPECS</button>
+                    <button class="action" data-action="connect">CONNECT</button>
+                </div>
+                <div class="audio" id="audioPanel">
+                    <div class="panel-title">
+                        AUDIO LINK
+                    </div>
+                    <div class="wave">
+                        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                    </div>
+                    <button class="action" id="audioToggle">AUDIO: ON [A]</button>
+                </div>
+            </aside>
+
+            <section class="bottom">
+                <div class="panel terminal" id="logs">
+                    <div class="panel-title">
+                        SYSTEM TERMINAL
+                    </div>
+                    <div class="log" id="log"></div>
+                </div>
+                <div class="panel stats" id="specs">
+                    <div class="panel-title">
+                        CORE TELEMETRY
+                    </div>
+                    <div class="statrow">
+                        <span>CORE LOAD</span><b id="load">42%</b>
+                    </div>
+                    <div class="bar">
+                        <i id="loadBar" style="width:42%"></i>
+                    </div>
+                    <div class="statrow">
+                        <span>TEMP</span><b id="temp">37°C</b>
+                    </div>
+                    <div class="statrow">
+                        <span>PING</span><b id="ping">18ms</b>
+                    </div>
+                    <div class="statrow">
+                        <span>POWER</span><b id="power">87%</b>
+                    </div>
+                    <div class="statrow">
+                        <span>FPS</span><b id="fps">60</b>
+                    </div>
+                </div>
+                <div class="panel network" id="settings">
+                    <div class="panel-title">
+                        NETWORK LINK
+                    </div>
+                    <div class="netline">
+                        STATUS <b id="netStatus">READY</b>
+                    </div>
+                    <div class="netline">
+                        CHANNEL <b>CRISS-77</b>
+                    </div>
+                    <div class="netline">
+                        ENCRYPT <b>AES-X</b>
+                    </div>
+                    <div class="netline">
+                        NODE <b id="node">LOCAL</b>
+                    </div>
+                    <button class="ctrl" id="connect2" style="width:100%;margin-top:6px">OPEN LINK [F]</button>
+                </div>
+            </section>
+        </div>
+
+        <div class="help" id="help">
+            1-6 MODULES · SPACE START · B BOOST · R RESCAN · T TRACE<br>
+            A AUDIO · F CONNECT · S SPECS · P PAUSE · 0 RESET · H HELP · X STANDBY<br>
+            DRAG CORE = ROTATE · WHEEL = ZOOM · DOUBLE CLICK = BOOST · ESC = CLOSE
+        </div>
+
+        <div class="modal" id="modal">
+            <div class="modal-box">
+                <h2>CRISS // CONNECT NODE</h2>
+                <input id="urlInput" type="url" value="https://example.com" placeholder="https://target.example">
+                <div class="modal-actions">
+                    <button class="action" id="cancelBtn">CANCEL [ESC]</button>
+                    <button class="action" id="connectBtn">CONNECT [ENTER]</button>
+                </div>
+            </div>
+        </div>
+        <div class="toast" id="toast"></div>
+        <div class="scanlines"></div>
+        <div class="vignette"></div>
+
+        <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+        <script>
+            (() => {
+                "use strict";
+
+                const $ = id => document.getElementById(id);
+                const logBox = $("log");
+                const state = {
+                    audio: true, engine: false, paused: false, zoom: 1, boostUntil: 0,
+                    pointer: {
+                        down: false, x: 0, y: 0
+                    }, yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0
+                };
+
+                function stamp() {
+                    return new Date().toLocaleTimeString("pl-PL", {
+                        hour12: false
+                    });
+                }
+                function log(msg, type = "sys") {
+                    if (!logBox)return;
+                    const line = document.createElement("div");
+                    line.className = type;
+                    line.textContent = `[${stamp()}] ${msg}`;
+                    logBox.appendChild(line);
+                    while (logBox.children.length > 90) logBox.removeChild(logBox.firstChild);
+                    logBox.scrollTop = logBox.scrollHeight;
+                }
+                function toast(msg) {
+                    const el = $("toast"); el.textContent = msg; el.classList.add("show");
+                    clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove("show"), 1600);
+                }
+                function updateClock() {
+                    $("clock").textContent = stamp();
+                }
+                setInterval(updateClock, 1000); updateClock();
+
+                const space = $("space"),
+                sx = space.getContext("2d"),
+                stars = $("stars"),
+                stx = stars.getContext("2d");
+                let sw = 0,
+                sh = 0,
+                starData = [];
+                function resizeBg() {
+                    sw = space.width = stars.width = innerWidth; sh = space.height = stars.height = innerHeight;
+                    starData = Array.from({
+                        length: Math.min(260, Math.floor(innerWidth*innerHeight/6500))}, ()=>({
+                            x: Math.random()*sw, y: Math.random()*sh, r: Math.random()*1.35+.15, a: Math.random()*.7+.15, s: Math.random()*.18+.04
+                        }));
+                }
+                function bgLoop() {
+                    sx.clearRect(0, 0, sw, sh);
+                    const g = sx.createRadialGradient(sw*.5, sh*.45, 0, sw*.5, sh*.45, Math.max(sw, sh)*.7);
+                    g.addColorStop(0, "rgba(0,35,48,.23)"); g.addColorStop(1, "rgba(0,0,0,0)");
+                    sx.fillStyle = g; sx.fillRect(0, 0, sw, sh);
+                    stx.clearRect(0, 0, sw, sh);
+                    for (const s of starData) {
+                        s.y += s.s; if (s.y > sh)s.y = 0;
+                        stx.globalAlpha = s.a*(.65+.35*Math.sin(performance.now()/900+s.x));
+                        stx.fillStyle = "#b9fbff"; stx.fillRect(s.x, s.y, s.r, s.r);
+                    }
+                    requestAnimationFrame(bgLoop);
+                }
+                addEventListener("resize", resizeBg); resizeBg(); bgLoop();
+
+                let renderer,
+                scene,
+                camera,
+                coreGroup,
+                outerRings = [],
+                particles,
+                gridHelper,
+                clock3,
+                threeOK = false;
+                const coreCanvas = $("coreCanvas");
+
+                function initThree() {
+                    if (!window.THREE) {
+                        log("THREE.JS OFFLINE — CORE 3D UNAVAILABLE", "err"); return;
+                    }
+                    try {
+                        renderer = new THREE.WebGLRenderer({
+                            canvas: coreCanvas, antialias: true, alpha: true, powerPreference: "high-performance"
+                        });
+                        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+                        scene = new THREE.Scene();
+                        camera = new THREE.PerspectiveCamera(50, 1, .1, 100);
+                        camera.position.set(0, 0, 7.5);
+                        clock3 = new THREE.Clock();
+
+                        const amb = new THREE.AmbientLight(0x163c48, 1.2); scene.add(amb);
+                        const p1 = new THREE.PointLight(0x00f6ff, 5, 18); p1.position.set(3, 3, 4); scene.add(p1);
+                        const p2 = new THREE.PointLight(0xff2bd6, 3, 14); p2.position.set(-4, -2, 2); scene.add(p2);
+
+                        coreGroup = new THREE.Group(); scene.add(coreGroup);
+
+                        const mainMat = new THREE.MeshBasicMaterial({
+                            color: 0x00f6ff, wireframe: true, transparent: true, opacity: .9
+                        });
+                        const main = new THREE.Mesh(new THREE.IcosahedronGeometry(1.42, 2), mainMat); coreGroup.add(main);
+
+                        const innerMat = new THREE.MeshBasicMaterial({
+                            color: 0xff2bd6, wireframe: true, transparent: true, opacity: .6
+                        });
+                        const inner = new THREE.Mesh(new THREE.IcosahedronGeometry(.9, 1), innerMat); coreGroup.add(inner);
+
+                        const solid = new THREE.Mesh(
+                            new THREE.IcosahedronGeometry(.54, 2),
+                            new THREE.MeshBasicMaterial({
+                                color: 0x07131a, transparent: true, opacity: .92
+                            })
+                        ); coreGroup.add(solid);
+
+                        for (let i = 0; i < 4; i++) {
+                            const ring = new THREE.Mesh(
+                                new THREE.TorusGeometry(1.72+.23*i, .018, 8, 120),
+                                new THREE.MeshBasicMaterial({
+                                    color: i%2?0xff2bd6: 0x00f6ff, transparent: true, opacity: .75
+                                })
+                            );
+                            ring.rotation.set(Math.random()*2, Math.random()*2, Math.random()*2);
+                            coreGroup.add(ring); outerRings.push(ring);
+                        }
+
+                        const pts = new Float32Array(1600*3);
+                        for (let i = 0; i < 1600; i++) {
+                            const r = 2.15+Math.random()*1.55,
+                            a = Math.random()*Math.PI*2,
+                            z = (Math.random()-.5)*3.2;
+                            pts[i*3] = Math.cos(a)*r; pts[i*3+1] = z; pts[i*3+2] = Math.sin(a)*r;
+                        }
+                        const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(pts, 3));
+                        particles = new THREE.Points(pg, new THREE.PointsMaterial({
+                            color: 0x00f6ff, size: .025, transparent: true, opacity: .8
+                        }));
+                        coreGroup.add(particles);
+
+                        gridHelper = new THREE.GridHelper(9, 18, 0x064c59, 0x06242c);
+                        gridHelper.rotation.x = Math.PI/2; gridHelper.position.z=-2.2; scene.add(gridHelper);
+
+                        threeOK = true; resizeThree(); log("3D CORE INITIALIZED", "ok"); animateThree();
+                    }catch(e) {
+                        log("WEBGL INIT ERROR: "+e.message, "err")}
+                }
+                function resizeThree() {
+                    if (!renderer||!camera)return;
+                    const r = coreCanvas.getBoundingClientRect(),
+                    w = Math.max(1, r.width),
+                    h = Math.max(1, r.height);
+                    renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix();
+                }
+                addEventListener("resize", resizeThree);
+
+                function animateThree() {
+                    requestAnimationFrame(animateThree);
+                    if (!threeOK||!coreGroup)return;
+                    const t = clock3.getElapsedTime(),
+                    boost = performance.now() < state.boostUntil;
+                    if (!state.paused) {
+                        state.yaw += (state.targetYaw-state.yaw)*.08;
+                        state.pitch += (state.targetPitch-state.pitch)*.08;
+                        coreGroup.rotation.y = state.yaw;
+                        coreGroup.rotation.x = state.pitch;
+                        coreGroup.rotation.z = Math.sin(t*.28)*.08;
+                        if (Math.abs(state.targetYaw) < .001) coreGroup.rotation.y += t*(boost?.22: .055);
+                        outerRings.forEach((r, i)=> {
+                            r.rotation.x += .002*(i+1); r.rotation.y += .003*(i%2?1: -1);
+                        });
+                        particles.rotation.y += boost?.004: .001;
+                        gridHelper.rotation.z += .0002;
+                    }
+                    const pulse = 1+Math.sin(t*(boost?8: 2.5))*(boost?.08: .025);
+                    coreGroup.scale.setScalar(state.zoom*pulse);
+                    renderer.render(scene, camera);
+                    $("rotReadout").textContent = state.paused?"PAUSED": (Math.abs(state.targetYaw) > 0.01 || Math.abs(state.targetPitch) > 0.01?"MANUAL": "AUTO");
+                    $("zoomReadout").textContent = state.zoom.toFixed(2)+"x";
+                }
+                function setZoom(v) {
+                    state.zoom = Math.max(.65, Math.min(1.55, v));
+                    $("zoomReadout").textContent = state.zoom.toFixed(2)+"x";
+                }
+                coreCanvas.addEventListener("pointerdown", e=> {
+                    state.pointer.down = true; state.pointer.x = e.clientX; state.pointer.y = e.clientY;
+                    coreCanvas.classList.add("dragging"); coreCanvas.setPointerCapture?.(e.pointerId);
+                });
+                coreCanvas.addEventListener("pointermove", e=> {
+                    if (!state.pointer.down)return;
+                    const dx = e.clientX-state.pointer.x,
+                    dy = e.clientY-state.pointer.y;
+                    state.pointer.x = e.clientX; state.pointer.y = e.clientY;
+                    state.targetYaw += dx*.008; state.targetPitch += dy*.008;
+                    state.targetPitch = Math.max(-1.25, Math.min(1.25, state.targetPitch));
+                });
+                ["pointerup", "pointercancel", "pointerleave"].forEach(ev => coreCanvas.addEventListener(ev, ()=> {
+                    state.pointer.down = false; coreCanvas.classList.remove("dragging");
+                }));
+                coreCanvas.addEventListener("wheel",
+                    e=> {
+                        e.preventDefault(); setZoom(state.zoom-(e.deltaY > 0?.06: -.06));
+                    },
+                    {
+                        passive: false
+                    });
+                coreCanvas.addEventListener("dblclick",
+                    ()=>boost());
+
+                const radar = $("radar"), rx = radar.getContext("2d");
+                let radarW = 0, radarH = 0, targets = [];
+                function resizeRadar() {
+                    const r = radar.getBoundingClientRect(); radarW = radar.width = Math.max(180,
+                        r.width); radarH = radar.height = Math.max(180,
+                        r.height);
+                    targets = Array.from({
+                        length: 9
+                    },
+                        ()=>({
+                            a: Math.random()*Math.PI*2, r: .15+Math.random()*.8, phase: Math.random()*10
+                        }));
+                }
+                addEventListener("resize",
+                    resizeRadar); resizeRadar();
+                function radarLoop() {
+                    requestAnimationFrame(radarLoop);
+                    const t = performance.now()/1000, cx = radarW/2, cy = radarH/2, R = Math.min(cx,
+                        cy)-12;
+                    rx.clearRect(0,
+                        0,
+                        radarW,
+                        radarH);
+                    rx.strokeStyle = "rgba(0,246,255,.18)"; rx.lineWidth = 1;
+                    for (let i = 1; i <= 4; i++) {
+                        rx.beginPath(); rx.arc(cx, cy, R*i/4, 0, Math.PI*2); rx.stroke()}
+                    rx.beginPath(); rx.moveTo(cx-R, cy); rx.lineTo(cx+R, cy); rx.moveTo(cx, cy-R); rx.lineTo(cx, cy+R); rx.stroke();
+                    const a = t*.7;
+                    const grd = rx.createLinearGradient(cx, cy, cx+Math.cos(a)*R, cy+Math.sin(a)*R);
+                    grd.addColorStop(0, "rgba(0,246,255,.55)"); grd.addColorStop(1, "rgba(0,246,255,0)");
+                    rx.strokeStyle = grd; rx.lineWidth = 2; rx.beginPath(); rx.moveTo(cx, cy); rx.lineTo(cx+Math.cos(a)*R, cy+Math.sin(a)*R); rx.stroke();
+                    for (const p of targets) {
+                        const rr = R*p.r,
+                        ang = p.a+Math.sin(t*.3+p.phase)*.08,
+                        x = cx+Math.cos(ang)*rr,
+                        y = cy+Math.sin(ang)*rr;
+                        const blink = .35+.65*(.5+.5*Math.sin(t*4+p.phase));
+                        rx.fillStyle = `rgba(0,255,157,${blink})`; rx.shadowBlur = 10; rx.shadowColor = "#00ff9d"; rx.beginPath(); rx.arc(x, y, 2.5, 0, Math.PI*2); rx.fill(); rx.shadowBlur = 0;
+                    }
+                    rx.strokeStyle = "rgba(0,246,255,.55)"; rx.beginPath(); rx.arc(cx, cy, 5, 0, Math.PI*2); rx.stroke();
+                }
+                radarLoop();
+
+                let audioCtx = null,
+                master = null,
+                osc = null;
+                function ensureAudio() {
+                    if (!state.audio)return;
+                    if (!audioCtx) {
+                        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                        master = audioCtx.createGain(); master.gain.value = .045; master.connect(audioCtx.destination);
+                    }
+                    if (audioCtx.state === "suspended")audioCtx.resume();
+                }
+                function beep(freq = 440, dur = .08, type = "sine") {
+                    if (!state.audio)return; ensureAudio();
+                    const o = audioCtx.createOscillator(),
+                    g = audioCtx.createGain();
+                    o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(.0001, audioCtx.currentTime);
+                    g.gain.exponentialRampToValueAtTime(.18, audioCtx.currentTime+.01);
+                    g.gain.exponentialRampToValueAtTime(.0001, audioCtx.currentTime+dur);
+                    o.connect(g); g.connect(master); o.start(); o.stop(audioCtx.currentTime+dur+.02);
+                }
+                function engineHum() {
+                    if (!state.audio)return; ensureAudio();
+                    if (osc)return;
+                    osc = audioCtx.createOscillator(); const g = audioCtx.createGain(); osc.type = "sawtooth"; osc.frequency.value = 58; g.gain.value = .018;
+                    osc.connect(g); g.connect(master); osc.start();
+                }
+                function stopHum() {
+                    if (osc) {
+                        try {
+                            osc.stop()}catch {}osc = null
+                    }}
+
+                function updateEngine(on) {
+                    state.engine = on; $("engineState").textContent = on?"ONLINE": "STABLE"; $("engineState").style.color = on?"var(--green)": "var(--yellow)";
+                }
+                function startEngine() {
+                    ensureAudio(); updateEngine(true); engineHum(); beep(240, .08, "square"); setTelemetry(58, 41, 92); log("ENGINE STARTED // CORE ONLINE", "ok"); toast("ENGINE ONLINE");
+                }
+                function boost() {
+                    ensureAudio(); state.boostUntil = performance.now()+2600; setTelemetry(94, 68, 76); beep(880, .08, "sawtooth"); setTimeout(()=>beep(1320, .1, "square"), 90);
+                    log("BOOST VECTOR ENGAGED // +250%", "warn"); toast("BOOST ENGAGED");
+                }
+                function rescan() {
+                    targets.forEach(p => {
+                        p.a = Math.random()*Math.PI*2; p.r = .12+Math.random()*.84
+                    });
+                    $("ping").textContent = Math.floor(9+Math.random()*37)+"ms"; beep(560, .07); log("RADAR RESCAN COMPLETE // 9 NODES", "ok"); toast("RESCAN COMPLETE");
+                }
+                function trace() {
+                    $("netStatus").textContent = "TRACING"; $("node").textContent = "REMOTE";
+                    beep(690, .06); log("TRACE ROUTE: LOCAL → CRISS-77 → NODE-09", "sys");
+                    setTimeout(()=> {
+                        $("netStatus").textContent = "READY"; $("node").textContent = "LOCAL"; log("TRACE COMPLETE // ROUTE CLOSED", "ok")}, 1300);
+                    toast("TRACE STARTED");
+                }
+                function specs() {
+                    $("specs").scrollIntoView({
+                        behavior: "smooth", block: "nearest"
+                    }); beep(330, .05); log("SPEC MATRIX OPENED", "sys"); toast("SPEC MATRIX");
+                }
+                function setTelemetry(load, temp, power) {
+                    $("load").textContent = load+"%"; $("loadBar").style.width = load+"%"; $("temp").textContent = temp+"°C"; $("power").textContent = power+"%";
+                }
+                setInterval(()=> {
+                    if (!state.engine)return;
+                    const boostOn = performance.now() < state.boostUntil;
+                    const load = Math.floor(boostOn?82+Math.random()*17: 35+Math.random()*30);
+                    const temp = Math.floor(boostOn?57+Math.random()*18: 34+Math.random()*9);
+                    setTelemetry(load, temp, Math.floor(82+Math.random()*16));
+                    $("ping").textContent = Math.floor(11+Math.random()*28)+"ms";
+                },
+                    1200);
+                let frames = 0, lastF = performance.now();
+                function fpsTick() {
+                    frames++; const now = performance.now();
+                    if (now-lastF > 1000) {
+                        $("fps").textContent = Math.min(60, Math.round(frames*1000/(now-lastF))); frames = 0; lastF = now
+                    }
+                    requestAnimationFrame(fpsTick);
+                }fpsTick();
+
+                function openModal() {
+                    $("modal").classList.add("show"); $("urlInput").focus(); $("urlInput").select(); beep(300, .04);
+                }
+                function closeModal() {
+                    $("modal").classList.remove("show");
+                }
+                function connect() {
+                    let raw = $("urlInput").value.trim();
+                    if (!raw)return;
+                    if (!/^https?:\/\//i.test(raw))raw = "https://"+raw;
+                    try {
+                        const u = new URL(raw);
+                        if (!["http:", "https:"].includes(u.protocol))throw new Error("protocol");
+                        $("netStatus").textContent = "CONNECTED"; $("node").textContent = u.hostname;
+                        log("LINK OPEN: "+u.href, "ok"); toast("LINK OPENED");
+                        beep(980, .09, "square");
+                        window.open(u.href, "_blank", "noopener,noreferrer");
+                        closeModal();
+                    }catch(e) {
+                        log("INVALID TARGET URL", "err"); toast("INVALID URL")}
+                }
+                $("connectBtn").onclick = connect; $("cancelBtn").onclick = closeModal; $("connect2").onclick = openModal;
+                $("modal").addEventListener("click", e=> {
+                    if (e.target === $("modal"))closeModal()});
+
+                function toggleAudio() {
+                    state.audio=!state.audio; $("audioPanel").classList.toggle("off",
+                        !state.audio);
+                    $("audioToggle").textContent = `AUDIO: ${state.audio?"ON": "OFF"} [A]`;
+                    if (state.audio) {
+                        ensureAudio(); beep(520, .06)} else stopHum();
+                    log("AUDIO LINK: "+(state.audio?"ENABLED": "DISABLED"), state.audio?"ok": "warn"); toast("AUDIO "+(state.audio?"ON": "OFF"));
+                }
+                $("audioToggle").onclick = toggleAudio;
+
+                function nav(target) {
+                    document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("active", b.dataset.target === target));
+                    if (target === "main") {
+                        $("main").scrollIntoView({
+                            behavior: "smooth", block: "nearest"
+                        }); toast("MAIN")} else if (target === "network") {
+                        document.querySelector(".radar-panel").scrollIntoView({
+                            behavior: "smooth", block: "nearest"
+                        }); toast("NETWORK")} else if (target === "actions") {
+                        $("actions").scrollIntoView({
+                            behavior: "smooth", block: "nearest"
+                        }); toast("ACTIONS")} else if (target === "logs") {
+                        $("logs").scrollIntoView({
+                            behavior: "smooth", block: "nearest"
+                        }); toast("LOGS")} else if (target === "settings") {
+                        $("settings").scrollIntoView({
+                            behavior: "smooth", block: "nearest"
+                        }); toast("SETTINGS")} else if (target === "specs") {
+                        $("specs").scrollIntoView({
+                            behavior: "smooth", block: "nearest"
+                        }); toast("SPECS")} else if (target === "help") {
+                        $("help").classList.toggle("hidden"); toast("HELP")} else if (target === "shutdown")standby();
+                }
+                document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", ()=>nav(b.dataset.target)));
+                document.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", ()=> {
+                    ensureAudio();
+                    const a = b.dataset.action;
+                    if (a === "start")startEngine(); if (a === "boost")boost(); if (a === "rescan")rescan(); if (a === "trace")trace(); if (a === "specs")specs(); if (a === "connect")openModal();
+                }));
+
+                function standby() {
+                    state.paused = true; stopHum(); updateEngine(false); $("netStatus").textContent = "STANDBY";
+                    beep(170, .14, "triangle"); log("SYSTEM ENTERED STANDBY // PRESS SPACE TO WAKE", "warn"); toast("STANDBY");
+                }
+                function wake() {
+                    state.paused = false; $("netStatus").textContent = "READY"; log("SYSTEM WAKE", "ok"); toast("SYSTEM WAKE")}
+                function resetCore() {
+                    state.targetYaw = 0; state.targetPitch = 0; setZoom(1); state.paused = false; log("CORE VIEW RESET", "sys"); toast("CORE RESET")}
+
+                document.addEventListener("keydown", e=> {
+                    const tag = (document.activeElement?.tagName || "").toLowerCase();
+                    const typing = tag === "input" || tag === "textarea";
+                    if (e.key === "Escape") {
+                        closeModal(); return
+                    }
+                    if (typing) {
+                        if (e.key === "Enter" && $("modal").classList.contains("show")) {
+                            e.preventDefault(); connect()}
+                        return;
+                    }
+                    const k = e.key.toLowerCase();
+                    if (k === "1")nav("main"); else if (k === "2")nav("network"); else if (k === "3")nav("actions"); else if (k === "4")nav("logs");
+                    else if (k === "5")nav("settings"); else if (k === "6")nav("specs"); else if (k === "h" || e.key === "?")nav("help");
+                    else if (e.code === "Space") {
+                        e.preventDefault(); state.paused?wake(): startEngine()} else if (k === "b")boost(); else if (k === "r")rescan(); else if (k === "t")trace(); else if (k === "a")toggleAudio();
+                    else if (k === "f")openModal(); else if (k === "s")specs(); else if (k === "p") {
+                        state.paused=!state.paused; log(state.paused?"CORE PAUSED": "CORE RESUMED", state.paused?"warn": "ok"); toast(state.paused?"PAUSED": "RESUMED")} else if (k === "x")standby(); else if (k === "0")resetCore();
+                    else if (e.key === "ArrowLeft") {
+                        state.targetYaw -= .16
+                    } else if (e.key === "ArrowRight") {
+                        state.targetYaw += .16
+                    } else if (e.key === "ArrowUp") {
+                        state.targetPitch -= .12
+                    } else if (e.key === "ArrowDown") {
+                        state.targetPitch += .12
+                    } else if (e.key === "+" || e.key === "=") {
+                        setZoom(state.zoom+.08)} else if (e.key === "-") {
+                        setZoom(state.zoom-.08)}
+                });
+                $("urlInput").addEventListener("keydown",
+                    e=> {
+                        if (e.key === "Enter")connect()});
+
+                window.addEventListener("error",
+                    e=>log("JS ERROR: "+e.message, "err"));
+                initThree();
+                log("CRISS CORE BOOT SEQUENCE",
+                    "sys");
+                log("CONTROL MATRIX LOADED",
+                    "ok");
+                log("SPACE=START · B=BOOST · R=RESCAN · F=CONNECT",
+                    "sys");
+                log("DRAG/WHEEL/ARROWS = CORE CONTROL",
+                    "sys");
+                log("SYSTEM READY",
+                    "ok");
+            })();
+        </script>
+    </body>
+</html>
